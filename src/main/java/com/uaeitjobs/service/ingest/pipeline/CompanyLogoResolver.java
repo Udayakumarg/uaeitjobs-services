@@ -102,14 +102,9 @@ public class CompanyLogoResolver {
     public String resolve(String applyUrl, String linkedinUrl, String companyName) {
         String domain = bestDomain(applyUrl, linkedinUrl, companyName);
         if (domain == null) return null;
-        // Prefer Logo.dev (real company logos) when an API key is configured;
-        // fall back to Google's favicon endpoint (no auth needed).
-        if (logoDevKey != null && !logoDevKey.isBlank()) {
-            return "https://img.logo.dev/" + domain
-                    + "?token=" + logoDevKey
-                    + "&size=200&format=png&fallback=monogram";
-        }
-        return "https://www.google.com/s2/favicons?sz=128&domain=" + domain;
+        // Served through our caching proxy (/api/v1/logos/{domain}) so Logo.dev is
+        // hit at most once per unique company domain and the token stays server-side.
+        return "/api/v1/logos/" + domain;
     }
 
     /** Domain string suitable for storage in {@code jobs.company_domain}. */
