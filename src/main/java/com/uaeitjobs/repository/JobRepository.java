@@ -304,8 +304,10 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                or case when :prefixQ != '' then j.search_vector @@ to_tsquery('english', :prefixQ) else false end
                or (
                  length(:rawQ) >= 3 and (
-                   lower(j.title) %> lower(:rawQ)
-                   or lower(j.company_name) %> lower(:rawQ)
+                   (lower(j.title) %> lower(:rawQ)
+                    and (position(' ' in :rawQ) = 0 or word_similarity(lower(:rawQ), lower(j.title)) >= 0.78))
+                   or (lower(j.company_name) %> lower(:rawQ)
+                    and (position(' ' in :rawQ) = 0 or word_similarity(lower(:rawQ), lower(j.company_name)) >= 0.78))
                    or lower(j.title) like '%' || lower(:rawQ) || '%'
                  )
                )
@@ -337,9 +339,11 @@ public interface JobRepository extends JpaRepository<Job, Long> {
           -- disappearing from the 80-row page.
           case when :sortBy = 'relevance' and :rawQ != ''
                then (
-                 case when lower(j.title) like '%' || lower(:rawQ) || '%' then 4.0 else 0.0 end
+                 case when lower(j.title) like '%' || lower(:rawQ) || '%' then 6.0 else 0.0 end
+                 + case when to_tsvector('english', coalesce(j.title, '')) @@ websearch_to_tsquery('english', :q) then 4.0 else 0.0 end
                  + word_similarity(lower(:rawQ), lower(j.title)) * 3.0
                  + ts_rank_cd(j.search_vector, websearch_to_tsquery('english', :q)) * 2.0
+                 + exp(-greatest(extract(epoch from (now() - coalesce(j.posted_at, j.created_at))), 0) / 1209600.0) * 1.5
                  + case when j.emirate is not null then 0.25 else 0.0 end
                )
           end desc nulls last,
@@ -376,8 +380,10 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                or case when :prefixQ != '' then j.search_vector @@ to_tsquery('english', :prefixQ) else false end
                or (
                  length(:rawQ) >= 3 and (
-                   lower(j.title) %> lower(:rawQ)
-                   or lower(j.company_name) %> lower(:rawQ)
+                   (lower(j.title) %> lower(:rawQ)
+                    and (position(' ' in :rawQ) = 0 or word_similarity(lower(:rawQ), lower(j.title)) >= 0.78))
+                   or (lower(j.company_name) %> lower(:rawQ)
+                    and (position(' ' in :rawQ) = 0 or word_similarity(lower(:rawQ), lower(j.company_name)) >= 0.78))
                    or lower(j.title) like '%' || lower(:rawQ) || '%'
                  )
                )

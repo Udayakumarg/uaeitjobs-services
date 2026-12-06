@@ -49,6 +49,17 @@ public final class SearchQueryExpander {
         SYNONYMS.put("enbd",       "(enbd OR \"emirates nbd\")");
     }
 
+    private static final Map<String, String> PREFIX_SYNONYMS = Map.ofEntries(
+            Map.entry("qa",  "(qa | sdet | (quality <-> assurance))"),
+            Map.entry("ai",  "(ai | (artificial <-> intelligence))"),
+            Map.entry("ml",  "(ml | (machine <-> learning))"),
+            Map.entry("k8s", "(k8s | kubernetes)"),
+            Map.entry("js",  "(js | javascript)"),
+            Map.entry("ts",  "(ts | typescript)"),
+            Map.entry("fe",  "(fe | frontend)"),
+            Map.entry("be",  "(be | backend)")
+    );
+
     private SearchQueryExpander() {}
 
     /** Clean raw input for trigram similarity and exact-substring boosting. */
@@ -93,11 +104,23 @@ public final class SearchQueryExpander {
             return "";
         }
         Matcher m = SAFE_WORD.matcher(trimmed.toLowerCase(Locale.ROOT));
-        List<String> parts = new ArrayList<>();
-        while (m.find() && parts.size() < 5) {
-            String tok = m.group();
-            if (tok.length() >= 3) {
+        List<String> tokens = new ArrayList<>();
+        while (m.find() && tokens.size() < 5) {
+            tokens.add(m.group());
+        }
+        if (tokens.isEmpty() || (tokens.size() == 1 && tokens.get(0).length() < 3)) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>(tokens.size());
+        for (String tok : tokens) {
+            String syn = PREFIX_SYNONYMS.get(tok);
+            if (syn != null) {
+                parts.add(syn);
+            } else if (tok.length() >= 3) {
                 parts.add(tok + ":*");
+            } else {
+                // Keep 2-char tokens (e.g. go, ui, ux, bi) exact rather than dropping them
+                parts.add(tok);
             }
         }
         return String.join(" & ", parts);

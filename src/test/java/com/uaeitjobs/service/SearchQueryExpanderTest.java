@@ -19,6 +19,10 @@ class SearchQueryExpanderTest {
     void buildsSafePrefixTsQueryForPartialWordsOnly() {
         assertThat(SearchQueryExpander.buildPrefixTsQuery("kuber")).isEqualTo("kuber:*");
         assertThat(SearchQueryExpander.buildPrefixTsQuery("react dev")).isEqualTo("react:* & dev:*");
+        assertThat(SearchQueryExpander.buildPrefixTsQuery("qa ENGINEER"))
+                .isEqualTo("(qa | sdet | (quality <-> assurance)) & engineer:*");
+        assertThat(SearchQueryExpander.buildPrefixTsQuery("ui designer")).isEqualTo("ui & designer:*");
+        assertThat(SearchQueryExpander.buildPrefixTsQuery("qa")).isEmpty();
         assertThat(SearchQueryExpander.buildPrefixTsQuery("java; DROP TABLE jobs;--")).isEqualTo("java:* & drop:* & table:* & jobs:*");
         assertThat(SearchQueryExpander.buildPrefixTsQuery("\"react native\"")).isEmpty();
         assertThat(SearchQueryExpander.buildPrefixTsQuery("devops -intern")).isEmpty();
