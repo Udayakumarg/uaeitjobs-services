@@ -182,6 +182,9 @@ public class JobIngestPipeline {
             // finding and "updating" it.
             existing.setActive(true);
             existing.setLastSeenAt(now);
+            // Extend expiration whenever the source confirms the role is still live
+            // so active listings do not flap out of sitemap.xml at day 30.
+            existing.setExpiresAt(now.plusDays(30));
             existing.setDuplicateSourceCount(existing.getDuplicateSourceCount() + 1);
             // refresh the apply URL & publisher in case the new source has a more direct link
             if (incoming.applyUrl() != null && !incoming.applyUrl().isBlank()) {

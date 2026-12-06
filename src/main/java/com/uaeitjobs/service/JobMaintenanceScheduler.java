@@ -41,21 +41,10 @@ public class JobMaintenanceScheduler {
     }
 
     /**
-     * Touch updated_at on active jobs older than 7 days so the sitemap's
-     * <lastmod> value stays fresh — encourages Google to re-crawl them.
-     * Runs daily at 02:15 UTC.
+     * Note: we intentionally do NOT artificially touch updated_at on unchanged
+     * active jobs — Google warns against updating sitemap <lastmod> timestamps
+     * when the underlying job content has not changed.
      */
-    @Scheduled(cron = "${app.cron.refresh-active-jobs:0 15 2 * * *}", zone = "UTC")
-    @Transactional
-    public void refreshLongRunningJobs() {
-        int updated = jdbc.update(
-                "update jobs set updated_at = now() " +
-                "where is_active = true and updated_at < now() - interval '7 days'"
-        );
-        if (updated > 0) {
-            log.info("Cron: refreshed lastmod on {} long-running job(s).", updated);
-        }
-    }
 
     /**
      * Real job ingestion — fans out to every enabled JobIngestSource

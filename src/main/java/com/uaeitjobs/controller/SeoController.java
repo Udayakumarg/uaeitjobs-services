@@ -69,6 +69,7 @@ public class SeoController {
     public ResponseEntity<String> sitemap() {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_XML)
+                .cacheControl(CacheControl.maxAge(10, TimeUnit.MINUTES).mustRevalidate())
                 .body(sitemapCache.get(SITEMAP_CACHE_KEY, key -> buildSitemapXml()));
     }
 
@@ -146,8 +147,17 @@ public class SeoController {
      */
     @GetMapping(value = "/job/{id}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> jobMeta(@PathVariable Long id) {
-        return jobRepository.findByIdAndActiveTrue(id)
+        return jobRepository.findById(id)
                 .map(job -> {
+                    if (!job.isActive()) {
+                        String goneHtml = JobSeoPage.archivedHtml(
+                                job.getId(), job.getTitle(), job.getCompanyName(),
+                                job.getEmirate(), job.getJobCategory(), baseUrl());
+                        return ResponseEntity.status(org.springframework.http.HttpStatus.GONE)
+                                .contentType(MediaType.TEXT_HTML)
+                                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).mustRevalidate())
+                                .body(goneHtml);
+                    }
                     String html = buildJobMetaHtml(job);
                     return ResponseEntity.ok()
                             .contentType(MediaType.TEXT_HTML)

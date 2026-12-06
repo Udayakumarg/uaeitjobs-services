@@ -117,6 +117,45 @@ public final class JobSeoPage {
         return out.toString();
     }
 
+    /**
+     * Crawler-facing HTML for archived/expired jobs (served with HTTP 410 Gone).
+     * Tells Googlebot to drop the expired posting cleanly while offering links
+     * to active UAE IT hubs.
+     */
+    public static String archivedHtml(long id, String title, String company, String emirate, String jobCategory, String publicUrl) {
+        String safeTitle = isBlank(title) ? "Position closed" : title;
+        String heading = isBlank(company) ? safeTitle : safeTitle + " at " + company;
+        String url = publicUrl + "/jobs/" + id;
+        SeoHubCatalog.Hub emirateHub = SeoHubCatalog.forEmirate(emirate).orElse(null);
+        SeoHubCatalog.Hub categoryHub = SeoHubCatalog.forCategory(jobCategory).orElse(null);
+
+        StringBuilder out = new StringBuilder(1024);
+        out.append("<!doctype html>\n<html lang=\"en\">\n<head>\n");
+        out.append("  <meta charset=\"UTF-8\"/>\n");
+        out.append("  <title>").append(esc(heading)).append(" (Closed) | UAEITJOBS</title>\n");
+        out.append("  <meta name=\"robots\" content=\"noindex, nofollow\"/>\n");
+        out.append("  <link rel=\"canonical\" href=\"").append(esc(url)).append("\"/>\n");
+        out.append("</head>\n<body>\n");
+        out.append("  <main>\n");
+        out.append("    <h1>").append(esc(heading)).append("</h1>\n");
+        out.append("    <p>This job listing has expired or been archived and is no longer accepting applications.</p>\n");
+        out.append("    <ul>\n");
+        out.append("      <li><a href=\"").append(esc(publicUrl)).append("/jobs\">Browse active UAE IT jobs</a></li>\n");
+        if (emirateHub != null) {
+            out.append("      <li><a href=\"").append(esc(publicUrl)).append("/jobs/").append(esc(emirateHub.slug())).append("\">")
+                    .append(esc(emirateHub.title())).append("</a></li>\n");
+        }
+        if (categoryHub != null) {
+            out.append("      <li><a href=\"").append(esc(publicUrl)).append("/jobs/").append(esc(categoryHub.slug())).append("\">")
+                    .append(esc(categoryHub.title())).append("</a></li>\n");
+        }
+        out.append("      <li><a href=\"").append(esc(publicUrl)).append("/jobs/dubai\">IT Jobs in Dubai</a></li>\n");
+        out.append("      <li><a href=\"").append(esc(publicUrl)).append("/jobs/remote-uae\">Remote UAE IT Jobs</a></li>\n");
+        out.append("    </ul>\n");
+        out.append("  </main>\n</body>\n</html>\n");
+        return out.toString();
+    }
+
     // ── JSON-LD ──────────────────────────────────────────────────────────────
 
     static String jsonLd(Fields f, String url, String descriptionHtml) {

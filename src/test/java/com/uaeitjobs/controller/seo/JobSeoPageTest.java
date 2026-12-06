@@ -83,4 +83,14 @@ class JobSeoPageTest {
         assertThat(JobSeoPage.metaDescription(job(null, false, true)))
                 .isEqualTo("Senior Java Engineer position at Careem in Dubai");
     }
+
+    @Test
+    void archivedPageCarriesNoindexAndLinksToActiveHubs() {
+        String html = JobSeoPage.archivedHtml(
+                42L, "Senior Java Engineer", "Careem", "dubai", "backend", "https://www.uaeitjobs.com");
+        assertThat(html).contains("<meta name=\"robots\" content=\"noindex, nofollow\"/>");
+        assertThat(html).contains("https://www.uaeitjobs.com/jobs/dubai");
+        assertThat(html).contains("https://www.uaeitjobs.com/jobs/backend");
+        assertThat(html).doesNotContain("\"@type\":\"JobPosting\"");
+    }
 }
