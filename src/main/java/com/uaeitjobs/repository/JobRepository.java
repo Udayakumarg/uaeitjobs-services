@@ -305,14 +305,14 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                  and (
                    :prefixQ = ''
                    or position(' ' in :rawQ) = 0
-                   or to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ websearch_to_tsquery('english', :q)
+                   or to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(cast(j.skills as text), '')) @@ websearch_to_tsquery('english', :q)
                    or j.search_vector @@ phraseto_tsquery('english', :rawQ)
                  )
                )
                or case when :prefixQ != '' then (
                     case when position(' ' in :rawQ) = 0
                          then j.search_vector @@ to_tsquery('english', :prefixQ)
-                         else to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ to_tsquery('english', :prefixQ)
+                         else to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(cast(j.skills as text), '')) @@ to_tsquery('english', :prefixQ)
                     end
                   ) else false end
                or (
@@ -394,14 +394,14 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                  and (
                    :prefixQ = ''
                    or position(' ' in :rawQ) = 0
-                   or to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ websearch_to_tsquery('english', :q)
+                   or to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(cast(j.skills as text), '')) @@ websearch_to_tsquery('english', :q)
                    or j.search_vector @@ phraseto_tsquery('english', :rawQ)
                  )
                )
                or case when :prefixQ != '' then (
                     case when position(' ' in :rawQ) = 0
                          then j.search_vector @@ to_tsquery('english', :prefixQ)
-                         else to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ to_tsquery('english', :prefixQ)
+                         else to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(cast(j.skills as text), '')) @@ to_tsquery('english', :prefixQ)
                     end
                   ) else false end
                or (
