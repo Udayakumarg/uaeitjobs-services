@@ -74,6 +74,11 @@ class RelevanceScorerTest {
         assertThat(rejected("Finance Expert - AI Training & Evaluation | Global")).isTrue();
         assertThat(rejected("Cabin Crew - UAE Nationals")).isTrue();
         assertThat(rejected("External Audit Manager")).isTrue();
+        assertThat(rejected("B2 Aircraft Engineer - Line Maintenance")).isTrue();
+        assertThat(rejected("Airbus Fleet Engineer - Structures")).isTrue();
+        assertThat(rejected("Corporate Security Officer - Visitor, Parking & Incident Management")).isTrue();
+        assertThat(rejected("Manager Commercial Steel-Procurement-Data Center")).isTrue();
+        assertThat(rejected("Architect Test Fit-Data Center")).isTrue();
     }
 
     @Test

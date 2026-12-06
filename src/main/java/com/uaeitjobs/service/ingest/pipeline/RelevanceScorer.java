@@ -57,6 +57,10 @@ public class RelevanceScorer {
                     "truck driver|delivery driver|delivery boy|food delivery|" +
                     "chef|cook|waiter|barista|housekeep|" +
                     "lawyer|paralegal|teacher|tutor|" +
+                    // Aviation maintenance, physical/facility security, & data-center civil fit-out
+                    "aircraft\\s+engineer|b[12]\\s+aircraft|fleet\\s+engineer|line\\s+maintenance|base\\s+maintenance|" +
+                    "corporate\\s+security\\s+officer|visitor,?\\s*parking|physical\\s+security|security\\s+guard|" +
+                    "commercial\\s+steel|test\\s+fit|design\\s+data\\s+center|" +
                     // Non-English job titles (Portuguese, German, Spanish, French)
                     "desenvolvedor|arquiteto|engenheiro|remoto|sênior|estágio|comunidade|" +
                     "desarrollador|arquitecto|entwickler|ingenieur|werkstudent|" +
