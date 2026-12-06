@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -17,6 +18,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -64,7 +66,9 @@ public class LogoCacheController {
     private String uploadDir;
 
     @GetMapping("/{domain:.+}")
-    public ResponseEntity<byte[]> getLogo(@PathVariable String domain) {
+    public ResponseEntity<byte[]> getLogo(
+            @PathVariable String domain,
+            @RequestParam(required = false) String name) {
         String clean = domain == null ? "" : domain.trim().toLowerCase(Locale.ROOT);
         if (clean.length() > 120 || clean.contains("..") || !VALID_DOMAIN.matcher(clean).matches()) {
             return ResponseEntity.badRequest().build();
@@ -72,7 +76,7 @@ public class LogoCacheController {
 
         byte[] cached = memoryCache.getIfPresent(clean);
         if (cached != null) {
-            return buildResponse(cached);
+            return buildResponse(cached, clean, name);
         }
 
         Object lock = domainLocks.computeIfAbsent(clean, k -> new Object());
@@ -80,28 +84,51 @@ public class LogoCacheController {
             synchronized (lock) {
                 cached = memoryCache.getIfPresent(clean);
                 if (cached != null) {
-                    return buildResponse(cached);
+                    return buildResponse(cached, clean, name);
                 }
                 byte[] loaded = loadFromDiskOrFetch(clean);
                 memoryCache.put(clean, loaded);
-                return buildResponse(loaded);
+                return buildResponse(loaded, clean, name);
             }
         } finally {
             domainLocks.remove(clean, lock);
         }
     }
 
-    private ResponseEntity<byte[]> buildResponse(byte[] bytes) {
+    private ResponseEntity<byte[]> buildResponse(byte[] bytes, String domain, String name) {
         if (bytes.length == 0) {
-            return ResponseEntity.notFound()
-                    .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
-                    .build();
+            // Return a clean 200 SVG initials badge instead of 404 so browsers
+            // never log red 404 network errors while still caching the miss.
+            String svg = fallbackSvg(name, domain);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.valueOf("image/svg+xml"))
+                    .cacheControl(CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic())
+                    .header("X-Content-Type-Options", "nosniff")
+                    .body(svg.getBytes(StandardCharsets.UTF_8));
         }
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.maxAge(30, TimeUnit.DAYS).cachePublic().immutable())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(bytes);
+    }
+
+    private static String fallbackSvg(String name, String domain) {
+        String src = (name != null && !name.isBlank()) ? name.trim() : domain.replaceFirst("\\.[^.]+$", "");
+        String[] words = src.replaceAll("[^A-Za-z0-9\\s]", " ").trim().split("\\s+");
+        String initials;
+        if (words.length >= 2 && !words[0].isEmpty() && !words[1].isEmpty()) {
+            initials = ("" + words[0].charAt(0) + words[1].charAt(0)).toUpperCase(Locale.ROOT);
+        } else if (!words[0].isEmpty()) {
+            initials = words[0].substring(0, Math.min(2, words[0].length())).toUpperCase(Locale.ROOT);
+        } else {
+            initials = "IT";
+        }
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">"
+                + "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#f1f5f9\"/>"
+                + "<text x=\"32\" y=\"39\" text-anchor=\"middle\" "
+                + "font-family=\"system-ui,-apple-system,sans-serif\" font-size=\"24\" font-weight=\"700\" fill=\"#334155\">"
+                + initials + "</text></svg>";
     }
 
     private byte[] loadFromDiskOrFetch(String domain) {

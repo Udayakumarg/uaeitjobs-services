@@ -90,7 +90,21 @@ public class CompanyLogoResolver {
             Map.entry("deloitte",                "deloitte.com"),
             Map.entry("pwc",                     "pwc.com"),
             Map.entry("kpmg",                    "kpmg.com"),
-            Map.entry("ey ",                     "ey.com")
+            Map.entry("ey ",                     "ey.com"),
+            Map.entry("aldar education",         "aldareducation.com"),
+            Map.entry("aldar",                   "aldar.com"),
+            Map.entry("etihad",                  "etihad.com"),
+            Map.entry("ziina",                   "ziina.com"),
+            Map.entry("tamara",                  "tamara.co"),
+            Map.entry("lean technologies",       "leantech.me"),
+            Map.entry("deliveroo",               "deliveroo.com"),
+            Map.entry("binance",                 "binance.com"),
+            Map.entry("datadog",                 "datadoghq.com"),
+            Map.entry("dp world",                "dpworld.com"),
+            Map.entry("damac",                   "damacproperties.com"),
+            Map.entry("khazna",                  "khazna.ae"),
+            Map.entry("abu dhabi islamic bank",  "adib.ae"),
+            Map.entry("adib",                    "adib.ae")
     );
 
     /**
@@ -152,8 +166,11 @@ public class CompanyLogoResolver {
         for (Map.Entry<String, String> entry : KNOWN_COMPANIES.entrySet()) {
             if (lower.startsWith(entry.getKey())) return entry.getValue();
         }
+        String stripped = lower
+                .replaceAll("\\b(l\\.?l\\.?c|llc|dwc|fze|fz-?llc|fzco|fz|pte|ltd|limited|inc|corp|corporation|company|co|group|holdings|middle east|lower gulf|mena|uae)\\b\\.?", " ")
+                .trim();
         // Slug guess: strip non-alphanumeric, take up to 30 chars, append .com.
-        String slug = lower.replaceAll("[^a-z0-9]", "");
+        String slug = stripped.replaceAll("[^a-z0-9]", "");
         if (slug.isEmpty() || slug.length() > 30) return null;
         return slug + ".com";
     }
