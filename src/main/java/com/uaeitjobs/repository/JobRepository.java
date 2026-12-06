@@ -300,21 +300,13 @@ public interface JobRepository extends JpaRepository<Job, Long> {
           and (cast(:salaryMax as numeric) is null
                or coalesce(j.salary_min, j.salary_max) <= cast(:salaryMax as numeric))
           and (:rawQ = '' or (
-               (
-                 setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
-                 setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
-                 setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
-               ) @@ websearch_to_tsquery('english', :q)
-               or case when :prefixQ != '' then (
-                    setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
-                    setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
-                    setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
-                  ) @@ to_tsquery('english', :prefixQ)
-                  else false end
+               j.search_vector @@ websearch_to_tsquery('english', :q)
+               or case when :prefixQ != '' then j.search_vector @@ to_tsquery('english', :prefixQ) else false end
                or (
                  length(:rawQ) >= 3 and (
-                   word_similarity(lower(:rawQ), lower(j.title)) >= 0.45
-                   or word_similarity(lower(:rawQ), lower(j.company_name)) >= 0.55
+                   lower(j.title) %> lower(:rawQ)
+                   or lower(j.company_name) %> lower(:rawQ)
+                   or lower(j.title) like '%' || lower(:rawQ) || '%'
                  )
                )
           ))
@@ -347,12 +339,7 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                then (
                  case when lower(j.title) like '%' || lower(:rawQ) || '%' then 4.0 else 0.0 end
                  + word_similarity(lower(:rawQ), lower(j.title)) * 3.0
-                 + ts_rank_cd(
-                     setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
-                     setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
-                     setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C'),
-                     websearch_to_tsquery('english', :q)
-                   ) * 2.0
+                 + ts_rank_cd(j.search_vector, websearch_to_tsquery('english', :q)) * 2.0
                  + case when j.emirate is not null then 0.25 else 0.0 end
                )
           end desc nulls last,
@@ -364,18 +351,6 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                            then interval '7 days' else interval '0 days' end
           end desc nulls last,
           case when :sortBy = 'date_asc' then coalesce(j.posted_at, j.created_at) end asc  nulls last,
-          case when :rawQ != ''
-               then (
-                 case when lower(j.title) like '%' || lower(:rawQ) || '%' then 4.0 else 0.0 end
-                 + word_similarity(lower(:rawQ), lower(j.title)) * 2.0
-                 + ts_rank_cd(
-                     setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
-                     setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
-                     setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C'),
-                     websearch_to_tsquery('english', :q)
-                   )
-               )
-          end desc nulls last,
           case when :sortBy = 'salary_desc'
                then coalesce(j.salary_max, j.salary_min) end desc nulls last,
           case when :sortBy = 'salary_asc'
@@ -397,21 +372,13 @@ public interface JobRepository extends JpaRepository<Job, Long> {
           and (cast(:salaryMax as numeric) is null
                or coalesce(j.salary_min, j.salary_max) <= cast(:salaryMax as numeric))
           and (:rawQ = '' or (
-               (
-                 setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
-                 setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
-                 setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
-               ) @@ websearch_to_tsquery('english', :q)
-               or case when :prefixQ != '' then (
-                    setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
-                    setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
-                    setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
-                  ) @@ to_tsquery('english', :prefixQ)
-                  else false end
+               j.search_vector @@ websearch_to_tsquery('english', :q)
+               or case when :prefixQ != '' then j.search_vector @@ to_tsquery('english', :prefixQ) else false end
                or (
                  length(:rawQ) >= 3 and (
-                   word_similarity(lower(:rawQ), lower(j.title)) >= 0.45
-                   or word_similarity(lower(:rawQ), lower(j.company_name)) >= 0.55
+                   lower(j.title) %> lower(:rawQ)
+                   or lower(j.company_name) %> lower(:rawQ)
+                   or lower(j.title) like '%' || lower(:rawQ) || '%'
                  )
                )
           ))
