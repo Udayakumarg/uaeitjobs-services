@@ -172,38 +172,100 @@ public class JobIngestPipeline {
                 hash, normTitle, normCompany, locale.city());
 
         OffsetDateTime now = OffsetDateTime.now();
+        String raw = safe(incoming.description());
         if (match.isDuplicate()) {
             Job existing = match.existing();
-            // L1/L2 intentionally match regardless of active status (so a
-            // re-discovered listing reactivates the same row instead of
-            // creating a duplicate) — but nothing used to flip `active` back
-            // on, so a job that JobMaintenanceScheduler had auto-expired
-            // stayed invisible forever even once every later re-ingest kept
-            // finding and "updating" it.
+            boolean contentChanged = !existing.isActive();
             existing.setActive(true);
-            existing.setLastSeenAt(now);
-            // Extend expiration whenever the source confirms the role is still live
-            // so active listings do not flap out of sitemap.xml at day 30.
-            existing.setExpiresAt(now.plusDays(30));
-            existing.setDuplicateSourceCount(existing.getDuplicateSourceCount() + 1);
-            // refresh the apply URL & publisher in case the new source has a more direct link
-            if (incoming.applyUrl() != null && !incoming.applyUrl().isBlank()) {
-                existing.setApplyUrl(incoming.applyUrl());
+
+            boolean crossSource = incoming.source() != null
+                    && existing.getExternalSource() != null
+                    && !incoming.source().equalsIgnoreCase(existing.getExternalSource());
+            if (crossSource) {
+                existing.setDuplicateSourceCount(existing.getDuplicateSourceCount() + 1);
+                contentChanged = true;
             }
-            if (incoming.publisher() != null) existing.setPublisher(incoming.publisher());
-            // Backfill LinkedIn's Easy Apply flag if this re-scrape happened to
-            // include detail data the original insert didn't (e.g. a card-only
-            // discovery run followed later by a detail-enabled one) — without
-            // this, only brand-new discoveries would ever get enriched, and an
-            // already-known job would carry a stale null forever.
-            if (incoming.linkedinEasyApply() != null) existing.setLinkedinEasyApply(incoming.linkedinEasyApply());
-            jobRepository.save(existing);
+
+            if ("linkedin".equalsIgnoreCase(incoming.source())
+                    && incoming.applyUrl() != null && !incoming.applyUrl().isBlank()
+                    && (existing.getLinkedinUrl() == null || existing.getLinkedinUrl().isBlank())) {
+                existing.setLinkedinUrl(incoming.applyUrl());
+                contentChanged = true;
+            }
+
+            if (IngestMergePolicy.shouldUpgradeApplyUrl(existing.getApplyUrl(), incoming.applyUrl(),
+                    existing.getExternalSource(), incoming.source())) {
+                existing.setApplyUrl(incoming.applyUrl());
+                if (incoming.publisher() != null && !incoming.publisher().isBlank()) {
+                    existing.setPublisher(incoming.publisher());
+                }
+                String upgradedDomain = logoResolver.domain(
+                        incoming.applyUrl(), existing.getLinkedinUrl(), existing.getCompanyName());
+                if (upgradedDomain != null) {
+                    existing.setCompanyDomain(upgradedDomain);
+                    existing.setCompanyLogoUrl(logoResolver.resolve(
+                            incoming.applyUrl(), existing.getLinkedinUrl(), existing.getCompanyName()));
+                }
+                contentChanged = true;
+            } else if ((existing.getPublisher() == null || existing.getPublisher().isBlank())
+                    && incoming.publisher() != null && !incoming.publisher().isBlank()) {
+                existing.setPublisher(incoming.publisher());
+                contentChanged = true;
+            }
+
+            if (IngestMergePolicy.shouldUpgradeDescription(existing.getDescription(), raw)) {
+                var sections = descriptionFormatter.parseSections(raw);
+                existing.setDescription(descriptionFormatter.format(raw));
+                existing.setDescriptionSections(descriptionFormatter.toJson(sections));
+                existing.setDescriptionHtml(
+                        formatterRegistry.forVendor(incoming.source()).toHtml(raw));
+                techExtractor.applyTo(existing, haystack);
+                existing.setSeniority(seniority);
+                existing.setWorkMode(workMode);
+                existing.setRemoteUae("remote".equals(workMode) || incoming.remoteUae());
+                existing.setRelevanceScore(score);
+                existing.setRelevanceReasons(serialiseReasons(reasons));
+                String category = JobCategoryClassifier.classify(existing.getNormalizedTitle(), raw);
+                if (category != null) existing.setJobCategory(category);
+                contentChanged = true;
+            }
+
+            if (existing.getEmirate() == null && locale.emirate() != null) {
+                existing.setEmirate(locale.emirate());
+                existing.setCity(locale.city());
+                existing.setLocationUae(incoming.locationUae());
+                contentChanged = true;
+            }
+            if (existing.getSalaryMin() == null && incoming.salaryMin() != null) {
+                existing.setSalaryMin(incoming.salaryMin());
+                existing.setSalaryMax(incoming.salaryMax());
+                if (incoming.salaryCurrency() != null) existing.setSalaryCurrency(incoming.salaryCurrency());
+                contentChanged = true;
+            }
+            if (incoming.linkedinEasyApply() != null
+                    && !incoming.linkedinEasyApply().equals(existing.getLinkedinEasyApply())) {
+                existing.setLinkedinEasyApply(incoming.linkedinEasyApply());
+                contentChanged = true;
+            }
+
+            // Always extend expiration & lastSeenAt unless we already touched this unchanged row < 12h ago
+            boolean needsHeartbeat = existing.getLastSeenAt() == null
+                    || existing.getLastSeenAt().isBefore(now.minusHours(12));
+            if (contentChanged || needsHeartbeat) {
+                existing.setLastSeenAt(now);
+                existing.setExpiresAt(now.plusDays(30));
+                jobRepository.save(existing);
+            }
             return new Outcome.Updated(existing, match.level());
         }
 
         // ── 6. Persist new ────────────────────────────────────────
         try {
             populateNewJob(job, incoming, hash, now);
+            if ("linkedin".equalsIgnoreCase(incoming.source())
+                    && incoming.applyUrl() != null && !incoming.applyUrl().isBlank()) {
+                job.setLinkedinUrl(incoming.applyUrl());
+            }
             jobRepository.save(job);
             return new Outcome.Inserted(job);
         } catch (RuntimeException e) {

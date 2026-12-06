@@ -69,6 +69,11 @@ class RelevanceScorerTest {
         assertThat(rejected("Desenvolvedor Fullstack | .Net + React | Sênior (Remoto)")).isTrue();
         assertThat(rejected("Technical Delivery Manager (m/w/d)")).isTrue();
         assertThat(rejected("US Adult with Health Insurance - Freelance AI Data Contributor")).isTrue();
+        assertThat(rejected("Ubuntu/Linux User for AI Data Training")).isTrue();
+        assertThat(rejected("Join the Rise Data Labs Expert Talent Network")).isTrue();
+        assertThat(rejected("Finance Expert - AI Training & Evaluation | Global")).isTrue();
+        assertThat(rejected("Cabin Crew - UAE Nationals")).isTrue();
+        assertThat(rejected("External Audit Manager")).isTrue();
     }
 
     @Test
@@ -77,5 +82,9 @@ class RelevanceScorerTest {
         assertThat(rejected("Cloud Architect")).isFalse();
         assertThat(rejected("Enterprise Data Architect")).isFalse();
         assertThat(rejected("ERP Solutions Architect")).isFalse();
+        assertThat(rejected("Manager – Data Science & Customer Value")).isFalse();
+        assertThat(rejected("Assistant Director-AI Enablement")).isFalse();
+        assertThat(score("Make It Happen Coordinator")).isLessThan(RelevanceScorer.MIN_SCORE);
+        assertThat(score("IT Service Delivery Manager")).isGreaterThanOrEqualTo(RelevanceScorer.MIN_SCORE);
     }
 }

@@ -27,7 +27,7 @@ import java.util.Set;
 public class PlaywrightTriggerService {
 
     private static final Set<String> VALID_SOURCES =
-            Set.of("bayt", "naukrigulf", "gulftalent", "linkedin", "indeed");
+            Set.of("bayt", "naukrigulf", "gulftalent", "linkedin", "indeed", "ats", "oracle");
 
     private final RestTemplate http;
 

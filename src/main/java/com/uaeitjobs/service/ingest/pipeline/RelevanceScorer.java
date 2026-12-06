@@ -26,8 +26,8 @@ public class RelevanceScorer {
     public static final int MIN_SCORE = 40;
 
     private static final Pattern TECH_DOMAIN = Pattern.compile(
-            "(?i)\\b(it|ict|qa|automation|sdet|tester|software|backend|frontend|full[-\\s]?stack|" +
-                    "devops|sre|platform|cloud|data|machine learning|ml|ai|security|cyber|" +
+            "(?i)\\b((?-i:IT)|ict|information\\s+technology|qa|automation|sdet|tester|software|backend|frontend|full[-\\s]?stack|" +
+                    "devops|sre|platform|cloud|data|machine learning|(?-i:ML)|(?-i:AI)|security|cyber|" +
                     // "mobile" alone also matched "Mobile Crane Operator" (40 points = the minimum score),
                     // so only count it when it is clearly about apps.
                     "mobile\\s+(?:app|apps|application|applications|developer|engineer|development)|" +
@@ -61,20 +61,24 @@ public class RelevanceScorer {
                     "desenvolvedor|arquiteto|engenheiro|remoto|sênior|estágio|comunidade|" +
                     "desarrollador|arquitecto|entwickler|ingenieur|werkstudent|" +
                     "développeur|ingénieur|" +
-                    // Explicit non-UAE remote gigs
-                    "us adult|health insurance.*freelance)\\b" +
+                    // Explicit non-UAE remote gigs & AI data-training annotation farms
+                    "us adult|health insurance.*freelance|ai\\s+(?:data\\s+)?training|ai\\s+training\\s*&\\s*evaluation|" +
+                    "expert\\s+talent\\s+network|data\\s+contributor|annotation\\s+contributor|ubuntu/linux\\s+user\\s+for\\s+ai)\\b" +
                     "|\\((?:m/w/d|w/m/d|f/m/d|h/f)\\)|\\|\\s*india\\b"
     );
 
-    // Trades and site work that slipped through on the generic words "engineer"/"operator"/"architect".
+    // Trades and non-IT corporate/banking/aviation roles that slip in from multi-department ATS boards.
     // Kept separate from STRONG_NEGATIVE because a clear IT word overrides it:
-    // "Application Engineer - Autodesk Construction Cloud" is a software role.
+    // "Application Engineer - Autodesk Construction Cloud" or "Manager - Data Science" stay accepted.
     private static final Pattern TRADE_NEGATIVE = Pattern.compile(
             "(?i)\\b(crane|forklift|mechanics?|mechanical|electrician|plumber|carpenter|welder|welding|mason|" +
                     "scaffold(?:er|ing)?|construction|quantity surveyor|hvac|piping|civil|structural|marine|" +
                     "tunnel|aluminium|facade|precast|offshore|generator|fasteners|interiors|landscaping|" +
                     "project engineer|substation|geotechnical|tooling|aerospace|composites|" +
-                    "bim architect|landscape architect|interior architect|architect \\(site)\\b"
+                    "bim architect|landscape architect|interior architect|architect \\(site\\)|" +
+                    "cabin crew|flight attendant|first officer|branch manager|relationship manager|" +
+                    "personal banking|wealth management|tell(?:er|ers)|call center|contact centre|customer service|" +
+                    "external audit|internal audit|housekeeping|concierge)\\b"
     );
 
     private static final Pattern NON_IT_ARCHITECT = Pattern.compile(

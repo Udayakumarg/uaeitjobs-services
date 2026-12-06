@@ -66,7 +66,7 @@ app:
     # over the free quota, so on free tier set JSEARCH_TIER1=1 + 1
     # pass/day, OR upgrade to JSearch Pro ($10/mo, 2500 calls).
     jsearch:
-      enabled: ${JSEARCH_ENABLED:true}
+      enabled: ${JSEARCH_ENABLED:false}
       rapidapi-key: ${JSEARCH_RAPIDAPI_KEY:}
       country: ${JSEARCH_COUNTRY:ae}
       pages: ${JSEARCH_PAGES:1}
