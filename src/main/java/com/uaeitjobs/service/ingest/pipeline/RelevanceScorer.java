@@ -27,7 +27,8 @@ public class RelevanceScorer {
 
     private static final Pattern TECH_DOMAIN = Pattern.compile(
             "(?i)\\b((?-i:IT)|ict|information\\s+technology|qa|automation|sdet|tester|software|backend|frontend|full[-\\s]?stack|" +
-                    "devops|sre|platform|cloud|data|machine learning|(?-i:ML)|(?-i:AI)|security|cyber|" +
+                    "devops|devsecops|sre|platform|cloud|data|machine learning|mlops|llm|gen\\s*ai|(?-i:ML)|(?-i:AI)|security|cyber|infosec|soc|iam|grc|" +
+                    "sap|erp|salesforce|servicenow|scrum|agile|sysadmin|dba|database|network|kubernetes|terraform|snowflake|databricks|power\\s*bi|flutter|react\\s*native|ux|ui|" +
                     // "mobile" alone also matched "Mobile Crane Operator" (40 points = the minimum score),
                     // so only count it when it is clearly about apps.
                     "mobile\\s+(?:app|apps|application|applications|developer|engineer|development)|" +

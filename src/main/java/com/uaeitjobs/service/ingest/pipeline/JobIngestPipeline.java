@@ -2,8 +2,9 @@ package com.uaeitjobs.service.ingest.pipeline;
 
 import com.uaeitjobs.entity.Job;
 import com.uaeitjobs.repository.JobRepository;
+import com.uaeitjobs.service.AsyncDescriptionEnhancer;
 import com.uaeitjobs.service.ingest.IngestedJob;
-import com.uaeitjobs.service.ingest.pipeline.description.DescriptionFormatterRegistry;
+import com.uaeitjobs.service.ingest.pipeline.description.HeuristicDescriptionFormatter;
 import com.uaeitjobs.util.JobCategoryClassifier;
 import com.uaeitjobs.util.SlugGenerator;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import jakarta.annotation.PostConstruct;
 import java.net.URI;
@@ -45,7 +48,8 @@ public class JobIngestPipeline {
     private final RelevanceScorer scorer;
     private final DedupResolver dedup;
     private final JobDescriptionFormatter descriptionFormatter;
-    private final DescriptionFormatterRegistry formatterRegistry;
+    private final HeuristicDescriptionFormatter heuristicFormatter;
+    private final AsyncDescriptionEnhancer asyncDescriptionEnhancer;
     private final JobRepository jobRepository;
     private final CompanyLogoResolver logoResolver;
 
@@ -217,8 +221,7 @@ public class JobIngestPipeline {
                 var sections = descriptionFormatter.parseSections(raw);
                 existing.setDescription(descriptionFormatter.format(raw));
                 existing.setDescriptionSections(descriptionFormatter.toJson(sections));
-                existing.setDescriptionHtml(
-                        formatterRegistry.forVendor(incoming.source()).toHtml(raw));
+                existing.setDescriptionHtml(heuristicFormatter.toHtml(raw));
                 techExtractor.applyTo(existing, haystack);
                 existing.setSeniority(seniority);
                 existing.setWorkMode(workMode);
@@ -266,8 +269,22 @@ public class JobIngestPipeline {
                     && incoming.applyUrl() != null && !incoming.applyUrl().isBlank()) {
                 job.setLinkedinUrl(incoming.applyUrl());
             }
-            jobRepository.save(job);
-            return new Outcome.Inserted(job);
+            Job saved = jobRepository.save(job);
+            if (raw.length() >= 150) {
+                Long savedId = saved.getId();
+                String src = incoming.source();
+                if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            asyncDescriptionEnhancer.enhance(savedId, raw, src);
+                        }
+                    });
+                } else {
+                    asyncDescriptionEnhancer.enhance(savedId, raw, src);
+                }
+            }
+            return new Outcome.Inserted(saved);
         } catch (RuntimeException e) {
             log.warn("Persist failed for '{}': {}", rawTitle, e.getMessage());
             return new Outcome.Rejected(Stage.PERSIST, e.getMessage());
@@ -292,8 +309,7 @@ public class JobIngestPipeline {
         var sections = descriptionFormatter.parseSections(raw);
         job.setDescription(descriptionFormatter.format(raw));
         job.setDescriptionSections(descriptionFormatter.toJson(sections));
-        job.setDescriptionHtml(
-                formatterRegistry.forVendor(incoming.source()).toHtml(raw));
+        job.setDescriptionHtml(heuristicFormatter.toHtml(raw));
 
         job.setRequirements(incoming.requirements());
         job.setSalaryMin(incoming.salaryMin());

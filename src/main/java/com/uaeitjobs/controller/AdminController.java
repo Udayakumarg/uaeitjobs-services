@@ -254,6 +254,21 @@ public class AdminController {
         return keywordSuggestionService.suggestAndAddKeywords();
     }
 
+    /**
+     * Returns active search keywords from {@code keyword_search_strategy} so external
+     * scrapers (e.g. LinkedIn) automatically pick up LLM-proposed keywords too.
+     */
+    @GetMapping("/ingest/keywords")
+    public List<String> activeIngestKeywords() {
+        return keywordSearchStrategyRepository.findAll().stream()
+                .filter(KeywordSearchStrategy::isActive)
+                .sorted(java.util.Comparator.comparingInt(KeywordSearchStrategy::getTier)
+                        .thenComparing(java.util.Comparator.comparingInt(KeywordSearchStrategy::getTotalInserted).reversed()))
+                .map(KeywordSearchStrategy::getKeyword)
+                .distinct()
+                .toList();
+    }
+
     private static String inferExperienceLevel(String title) {
         if (title == null) return "mid_3_5_yrs";
         String t = title.toLowerCase();
