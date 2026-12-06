@@ -3,14 +3,19 @@ package com.uaeitjobs.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.uaeitjobs.controller.seo.HubSeoPage;
 import com.uaeitjobs.controller.seo.JobSeoPage;
+import com.uaeitjobs.controller.seo.SeoHubCatalog;
+import com.uaeitjobs.dto.HiringCompanyDTO;
 import com.uaeitjobs.entity.HiringCompany;
 import com.uaeitjobs.entity.Job;
+import com.uaeitjobs.exception.ResourceNotFoundException;
 import com.uaeitjobs.repository.JobRepository;
 import com.uaeitjobs.service.HiringCompanyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.CacheControl;
@@ -76,8 +81,11 @@ public class SeoController {
         appendUrl(xml, "/", null, "daily", "1.0");
         appendUrl(xml, "/jobs", null, "hourly", "0.9");
         appendUrl(xml, "/companies", null, "daily", "0.8");
-        appendUrl(xml, "/register", null, "monthly", "0.3");
-        appendUrl(xml, "/login", null, "monthly", "0.2");
+
+        // Programmatic emirate, stack, and combo landing pages
+        for (SeoHubCatalog.Hub hub : SeoHubCatalog.all()) {
+            appendUrl(xml, "/jobs/" + hub.slug(), null, "daily", "0.85");
+        }
 
         // Per-job pages — newest first, capped to MAX_URLS to stay under
         // the 50k limit and keep XML size manageable.
@@ -109,12 +117,17 @@ public class SeoController {
                 Allow: /
                 Disallow: /hr/
                 Disallow: /seeker/
+                Disallow: /admin/
+                Disallow: /account
                 Disallow: /login
                 Disallow: /register
+                Disallow: /forgot-password
+                Disallow: /reset-password
+                Disallow: /verify-email
                 Disallow: /access-denied
 
                 Sitemap: %s/sitemap.xml
-                """.formatted(publicUrl);
+                """.formatted(baseUrl());
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_PLAIN)
                 .body(body);
@@ -144,6 +157,110 @@ public class SeoController {
                 .orElseGet(() -> ResponseEntity.notFound().<String>build());
     }
 
+    @GetMapping(value = "/home", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> homeMeta() {
+        long totalJobs = jobRepository.countByActiveTrue();
+        long totalCompanies = jobRepository.countActiveCompanies();
+        List<HubSeoPage.JobItem> featured = jobRepository
+                .findByActiveTrue(PageRequest.of(0, 12, Sort.by(Sort.Direction.DESC, "createdAt")))
+                .getContent()
+                .stream()
+                .map(this::toJobItem)
+                .toList();
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_HTML)
+                .cacheControl(CacheControl.maxAge(30, TimeUnit.MINUTES).mustRevalidate())
+                .body(HubSeoPage.homeHtml(baseUrl(), totalJobs, totalCompanies, featured));
+    }
+
+    @GetMapping(value = "/jobs", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> jobsIndexMeta() {
+        Page<Job> page = jobRepository.findByActiveTrue(PageRequest.of(0, 25, Sort.by(Sort.Direction.DESC, "createdAt")));
+        List<HubSeoPage.JobItem> items = page.getContent().stream().map(this::toJobItem).toList();
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_HTML)
+                .cacheControl(CacheControl.maxAge(30, TimeUnit.MINUTES).mustRevalidate())
+                .body(HubSeoPage.jobsHubHtml(baseUrl(), null, page.getTotalElements(), items));
+    }
+
+    @GetMapping(value = "/jobs/{hubSlug}", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> jobsHubMeta(@PathVariable String hubSlug) {
+        SeoHubCatalog.Hub hub = SeoHubCatalog.find(hubSlug).orElse(null);
+        if (hub == null) {
+            return ResponseEntity.notFound().build();
+        }
+        Page<Job> page = jobRepository.filterMulti(
+                hub.emirate() != null ? hub.emirate() : "",
+                hub.category() != null ? hub.category() : "",
+                "",
+                "",
+                hub.remoteOnly() ? Boolean.TRUE : null,
+                null,
+                "",
+                null,
+                null,
+                "newest",
+                "",
+                "",
+                "",
+                "",
+                null,
+                "",
+                PageRequest.of(0, 25, Sort.unsorted())
+        );
+        List<HubSeoPage.JobItem> items = page.getContent().stream().map(this::toJobItem).toList();
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_HTML)
+                .cacheControl(CacheControl.maxAge(30, TimeUnit.MINUTES).mustRevalidate())
+                .body(HubSeoPage.jobsHubHtml(baseUrl(), hub, page.getTotalElements(), items));
+    }
+
+    @GetMapping(value = "/companies", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> companiesMeta() {
+        List<HubSeoPage.CompanyItem> items = hiringCompanyService.approvedForSitemap().stream()
+                .map(c -> new HubSeoPage.CompanyItem(
+                        c.getSlug(), c.getName(), c.getCity(), c.getCategory(),
+                        c.getDescription(), c.getWebsiteUrl(), c.getCareersUrl(), c.getTechFocus()))
+                .toList();
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_HTML)
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).mustRevalidate())
+                .body(HubSeoPage.companiesDirectoryHtml(baseUrl(), items));
+    }
+
+    @GetMapping(value = "/company/{slug}", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> companyMeta(@PathVariable String slug) {
+        try {
+            HiringCompanyDTO.Response c = hiringCompanyService.publicGet(slug);
+            HubSeoPage.CompanyItem item = new HubSeoPage.CompanyItem(
+                    c.slug(), c.name(), c.city(), c.category(),
+                    c.description(), c.websiteUrl(), c.careersUrl(), c.techFocus());
+            return ResponseEntity.ok()
+                    .contentType(MediaType.TEXT_HTML)
+                    .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).mustRevalidate())
+                    .body(HubSeoPage.companyDetailHtml(baseUrl(), item));
+        } catch (ResourceNotFoundException ex) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    private HubSeoPage.JobItem toJobItem(Job job) {
+        java.time.OffsetDateTime posted = job.getPostedAt() != null ? job.getPostedAt() : job.getCreatedAt();
+        return new HubSeoPage.JobItem(
+                job.getId(),
+                job.getTitle(),
+                job.getCompanyName(),
+                job.getLocationUae(),
+                posted != null ? posted.toLocalDate().toString() : null,
+                job.isRemoteUae()
+        );
+    }
+
+    private String baseUrl() {
+        if (publicUrl == null || publicUrl.isBlank()) return "https://www.uaeitjobs.com";
+        return publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
+    }
+
     private String buildJobMetaHtml(Job job) {
         java.time.OffsetDateTime posted = job.getPostedAt() != null ? job.getPostedAt() : job.getCreatedAt();
         boolean appliesOnSource = (job.getApplyUrl() != null && !job.getApplyUrl().isBlank())
@@ -160,12 +277,14 @@ public class SeoController {
                 job.isRemoteUae(),
                 appliesOnSource,
                 job.getCompanyLogoUrl(),
-                publicUrl));
+                baseUrl(),
+                job.getEmirate(),
+                job.getJobCategory()));
     }
 
     private void appendUrl(StringBuilder xml, String path, String lastmod, String changefreq, String priority) {
         xml.append("  <url>\n");
-        xml.append("    <loc>").append(publicUrl).append(path).append("</loc>\n");
+        xml.append("    <loc>").append(baseUrl()).append(path).append("</loc>\n");
         if (lastmod != null) xml.append("    <lastmod>").append(lastmod).append("</lastmod>\n");
         xml.append("    <changefreq>").append(changefreq).append("</changefreq>\n");
         xml.append("    <priority>").append(priority).append("</priority>\n");

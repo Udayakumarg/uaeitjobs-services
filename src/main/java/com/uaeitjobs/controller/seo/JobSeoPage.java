@@ -33,7 +33,26 @@ public final class JobSeoPage {
             boolean remote,
             boolean applyOnSource,
             String logoUrl,
-            String publicUrl) {}
+            String publicUrl,
+            String emirate,
+            String jobCategory) {
+        public Fields(
+                long id,
+                String title,
+                String company,
+                String location,
+                String description,
+                String datePosted,
+                String validThrough,
+                String jobType,
+                boolean remote,
+                boolean applyOnSource,
+                String logoUrl,
+                String publicUrl) {
+            this(id, title, company, location, description, datePosted, validThrough,
+                    jobType, remote, applyOnSource, logoUrl, publicUrl, null, null);
+        }
+    }
 
     private static final int META_DESCRIPTION_MAX = 155;
     private static final int BODY_MAX_CHARS = 8000;
@@ -64,6 +83,20 @@ public final class JobSeoPage {
         out.append("  <meta name=\"twitter:image\" content=\"").append(image).append("\"/>\n");
         out.append("  <script type=\"application/ld+json\">").append(jsonLd(f, url, body)).append("</script>\n");
         out.append("</head>\n<body>\n");
+        SeoHubCatalog.Hub emirateHub = SeoHubCatalog.forEmirate(f.emirate()).orElse(null);
+        SeoHubCatalog.Hub categoryHub = SeoHubCatalog.forCategory(f.jobCategory()).orElse(null);
+        out.append("  <nav aria-label=\"Breadcrumb\">")
+                .append("<a href=\"").append(esc(f.publicUrl())).append("/\">Home</a> &rsaquo; ")
+                .append("<a href=\"").append(esc(f.publicUrl())).append("/jobs\">UAE IT Jobs</a>");
+        if (emirateHub != null) {
+            out.append(" &rsaquo; <a href=\"").append(esc(f.publicUrl())).append("/jobs/").append(esc(emirateHub.slug())).append("\">")
+                    .append(esc(emirateHub.label())).append("</a>");
+        }
+        if (categoryHub != null) {
+            out.append(" &rsaquo; <a href=\"").append(esc(f.publicUrl())).append("/jobs/").append(esc(categoryHub.slug())).append("\">")
+                    .append(esc(categoryHub.label())).append("</a>");
+        }
+        out.append(" &rsaquo; <span>").append(esc(orEmpty(f.title()))).append("</span></nav>\n");
         out.append("  <article>\n");
         out.append("    <h1>").append(esc(orEmpty(f.title()))).append("</h1>\n");
         out.append("    <p>").append(esc(orEmpty(f.company())));
@@ -73,7 +106,14 @@ public final class JobSeoPage {
         out.append("</p>\n");
         out.append("    ").append(body).append('\n');
         out.append("    <p><a href=\"").append(esc(url)).append("\">View this role on UAEITJOBS</a></p>\n");
-        out.append("  </article>\n</body>\n</html>\n");
+        out.append("  </article>\n");
+        out.append("  <footer aria-label=\"Related UAE IT job hubs\"><ul>")
+                .append("<li><a href=\"").append(esc(f.publicUrl())).append("/jobs\">All UAE IT Jobs</a></li>")
+                .append("<li><a href=\"").append(esc(f.publicUrl())).append("/jobs/dubai\">IT Jobs in Dubai</a></li>")
+                .append("<li><a href=\"").append(esc(f.publicUrl())).append("/jobs/abu-dhabi\">IT Jobs in Abu Dhabi</a></li>")
+                .append("<li><a href=\"").append(esc(f.publicUrl())).append("/jobs/remote-uae\">Remote UAE IT Jobs</a></li>")
+                .append("<li><a href=\"").append(esc(f.publicUrl())).append("/companies\">Hiring Companies Directory</a></li>")
+                .append("</ul></footer>\n</body>\n</html>\n");
         return out.toString();
     }
 
@@ -96,6 +136,8 @@ public final class JobSeoPage {
         j.append(",\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressCountry\":\"AE\"");
         String where = cleanLocation(f.location());
         if (!where.isEmpty()) j.append(",\"addressLocality\":").append(jsonString(where));
+        SeoHubCatalog.Hub emirateHub = SeoHubCatalog.forEmirate(f.emirate()).orElse(null);
+        if (emirateHub != null) j.append(",\"addressRegion\":").append(jsonString(emirateHub.label()));
         j.append("}}");
 
         if (f.remote()) {

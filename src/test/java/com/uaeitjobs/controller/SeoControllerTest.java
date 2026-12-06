@@ -37,5 +37,10 @@ class SeoControllerTest {
         // The repository must only be hit once — the second call should come
         // straight from the cache instead of rebuilding the 5000-row document.
         verify(jobRepository, times(1)).findByActiveTrue(any());
+        assertThat(first)
+                .contains("https://www.uaeitjobs.com/jobs/dubai")
+                .contains("https://www.uaeitjobs.com/jobs/devops-dubai")
+                .doesNotContain("/register")
+                .doesNotContain("/login");
     }
 }
