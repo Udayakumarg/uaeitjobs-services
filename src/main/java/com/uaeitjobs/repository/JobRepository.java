@@ -230,8 +230,55 @@ public interface JobRepository extends JpaRepository<Job, Long> {
      * job_category, experience_level, and job_type columns is honoured for
      * IN-style matching without client-side post-filtering.
      */
+    interface SuggestProjection {
+        String getVal();
+        long getCnt();
+    }
+
+    @Query(value = """
+        select j.title as val, count(*) as cnt
+        from jobs j
+        where j.is_active = true
+          and (lower(j.title) like '%' || lower(:q) || '%'
+               or (length(:q) >= 3 and word_similarity(lower(:q), lower(j.title)) >= 0.40))
+        group by j.title
+        order by max(case when lower(j.title) like lower(:q) || '%' then 2
+                          when lower(j.title) like '%' || lower(:q) || '%' then 1 else 0 end) desc,
+                 max(word_similarity(lower(:q), lower(j.title))) desc,
+                 count(*) desc
+        limit 5
+        """, nativeQuery = true)
+    List<SuggestProjection> suggestRoles(@Param("q") String q);
+
+    @Query(value = """
+        select j.company_name as val, count(*) as cnt
+        from jobs j
+        where j.is_active = true
+          and (lower(j.company_name) like '%' || lower(:q) || '%'
+               or (length(:q) >= 3 and word_similarity(lower(:q), lower(j.company_name)) >= 0.45))
+        group by j.company_name
+        order by max(case when lower(j.company_name) like lower(:q) || '%' then 2 else 1 end) desc,
+                 max(word_similarity(lower(:q), lower(j.company_name))) desc,
+                 count(*) desc
+        limit 3
+        """, nativeQuery = true)
+    List<SuggestProjection> suggestCompanies(@Param("q") String q);
+
+    @Query(value = """
+        select skill from (
+          select distinct jsonb_array_elements_text(j.technologies) as skill
+          from jobs j
+          where j.is_active = true
+        ) t
+        where lower(skill) like '%' || lower(:q) || '%'
+           or (length(:q) >= 3 and similarity(lower(skill), lower(:q)) >= 0.35)
+        order by (case when lower(skill) like lower(:q) || '%' then 0 else 1 end), skill
+        limit 4
+        """, nativeQuery = true)
+    List<String> suggestSkills(@Param("q") String q);
+
     /**
-     * Full multi-select + full-text-search filter query.
+     * Full multi-select + weighted full-text + prefix + trigram fuzzy search query.
      * <p>
      * {@code q} drives a {@code plainto_tsquery} full-text match when non-empty;
      * when empty the clause is a no-op.  When {@code q} is provided, results are
@@ -252,11 +299,25 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                or coalesce(j.salary_min, j.salary_max) >= cast(:salaryMin as numeric))
           and (cast(:salaryMax as numeric) is null
                or coalesce(j.salary_min, j.salary_max) <= cast(:salaryMax as numeric))
-          and (:q = '' or to_tsvector('english',
-               coalesce(j.title,'') || ' ' ||
-               coalesce(j.description,'') || ' ' ||
-               coalesce(j.requirements,''))
-               @@ plainto_tsquery('english', :q))
+          and (:rawQ = '' or (
+               (
+                 setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
+                 setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
+                 setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
+               ) @@ websearch_to_tsquery('english', :q)
+               or case when :prefixQ != '' then (
+                    setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
+                    setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
+                    setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
+                  ) @@ to_tsquery('english', :prefixQ)
+                  else false end
+               or (
+                 length(:rawQ) >= 3 and (
+                   word_similarity(lower(:rawQ), lower(j.title)) >= 0.45
+                   or word_similarity(lower(:rawQ), lower(j.company_name)) >= 0.55
+                 )
+               )
+          ))
           and (
             :publishers = ''
             or (select bool_or(
@@ -282,6 +343,19 @@ public interface JobRepository extends JpaRepository<Job, Long> {
           -- (description under 300 chars) as if it were 5 days older, so equally
           -- fresh postings with a real description list first without thin ones
           -- disappearing from the 80-row page.
+          case when :sortBy = 'relevance' and :rawQ != ''
+               then (
+                 case when lower(j.title) like '%' || lower(:rawQ) || '%' then 4.0 else 0.0 end
+                 + word_similarity(lower(:rawQ), lower(j.title)) * 3.0
+                 + ts_rank_cd(
+                     setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
+                     setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
+                     setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C'),
+                     websearch_to_tsquery('english', :q)
+                   ) * 2.0
+                 + case when j.emirate is not null then 0.25 else 0.0 end
+               )
+          end desc nulls last,
           case when :sortBy = 'newest'
                then j.created_at
                     - case when length(coalesce(j.description, '')) < 300
@@ -290,12 +364,17 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                            then interval '7 days' else interval '0 days' end
           end desc nulls last,
           case when :sortBy = 'date_asc' then j.created_at end asc  nulls last,
-          case when :q != ''
-               then ts_rank(to_tsvector('english',
-                    coalesce(j.title,'') || ' ' ||
-                    coalesce(j.description,'') || ' ' ||
-                    coalesce(j.requirements,'')),
-                    plainto_tsquery('english', :q))
+          case when :rawQ != ''
+               then (
+                 case when lower(j.title) like '%' || lower(:rawQ) || '%' then 4.0 else 0.0 end
+                 + word_similarity(lower(:rawQ), lower(j.title)) * 2.0
+                 + ts_rank_cd(
+                     setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
+                     setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
+                     setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C'),
+                     websearch_to_tsquery('english', :q)
+                   )
+               )
           end desc nulls last,
           case when :sortBy = 'salary_desc'
                then coalesce(j.salary_max, j.salary_min) end desc nulls last,
@@ -317,11 +396,25 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                or coalesce(j.salary_min, j.salary_max) >= cast(:salaryMin as numeric))
           and (cast(:salaryMax as numeric) is null
                or coalesce(j.salary_min, j.salary_max) <= cast(:salaryMax as numeric))
-          and (:q = '' or to_tsvector('english',
-               coalesce(j.title,'') || ' ' ||
-               coalesce(j.description,'') || ' ' ||
-               coalesce(j.requirements,''))
-               @@ plainto_tsquery('english', :q))
+          and (:rawQ = '' or (
+               (
+                 setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
+                 setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
+                 setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
+               ) @@ websearch_to_tsquery('english', :q)
+               or case when :prefixQ != '' then (
+                    setweight(to_tsvector('english', coalesce(j.title, '')), 'A') ||
+                    setweight(to_tsvector('english', coalesce(j.company_name, '') || ' ' || coalesce(j.technologies::text, '')), 'B') ||
+                    setweight(to_tsvector('english', coalesce(j.description, '') || ' ' || coalesce(j.requirements, '')), 'C')
+                  ) @@ to_tsquery('english', :prefixQ)
+                  else false end
+               or (
+                 length(:rawQ) >= 3 and (
+                   word_similarity(lower(:rawQ), lower(j.title)) >= 0.45
+                   or word_similarity(lower(:rawQ), lower(j.company_name)) >= 0.55
+                 )
+               )
+          ))
           and (
             :publishers = ''
             or (select bool_or(
@@ -351,6 +444,8 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                           @Param("salaryMax")      Integer salaryMax,
                           @Param("sortBy")         String sortBy,
                           @Param("q")              String q,
+                          @Param("prefixQ")        String prefixQ,
+                          @Param("rawQ")           String rawQ,
                           @Param("publishers")     String publishers,
                           @Param("company")        String company,
                           @Param("applyMode")      String applyMode,

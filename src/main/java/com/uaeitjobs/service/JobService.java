@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uaeitjobs.dto.JobDTO;
 import com.uaeitjobs.dto.PublisherDTO;
 import com.uaeitjobs.dto.StatsDTO;
+import com.uaeitjobs.dto.SuggestDTO;
 import com.uaeitjobs.entity.Job;
 import com.uaeitjobs.entity.User;
 import com.uaeitjobs.exception.ResourceNotFoundException;
@@ -129,6 +130,9 @@ public class JobService {
                                                 String visaType,
                                                 Pageable pageable) {
         Pageable unsorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        String rawQ = SearchQueryExpander.cleanRaw(q);
+        String expandedQ = SearchQueryExpander.expandForWebsearch(q);
+        String prefixQ = SearchQueryExpander.buildPrefixTsQuery(q);
         return jobRepository.filterMulti(
                 joinOrEmpty(emirate),
                 joinOrEmpty(category),
@@ -140,7 +144,9 @@ public class JobService {
                 salaryMin,
                 salaryMax,
                 blankToNull(sortBy) == null ? "newest" : sortBy,
-                blankToEmpty(q),
+                expandedQ,
+                prefixQ,
+                rawQ,
                 joinOrEmpty(publishers),
                 blankToEmpty(company),
                 normalizeApplyMode(applyMode),
@@ -275,6 +281,21 @@ public class JobService {
 
     public List<String> skills(String query) {
         return jobRepository.findSkills(query == null ? "" : query);
+    }
+
+    public SuggestDTO suggest(String query) {
+        String clean = SearchQueryExpander.cleanRaw(query);
+        if (clean.length() < 2) {
+            return new SuggestDTO(List.of(), List.of(), List.of());
+        }
+        var roles = jobRepository.suggestRoles(clean).stream()
+                .map(p -> new SuggestDTO.SuggestionItem(p.getVal(), p.getCnt()))
+                .toList();
+        var companies = jobRepository.suggestCompanies(clean).stream()
+                .map(p -> new SuggestDTO.SuggestionItem(p.getVal(), p.getCnt()))
+                .toList();
+        var skills = jobRepository.suggestSkills(clean);
+        return new SuggestDTO(roles, companies, skills);
     }
 
     /**

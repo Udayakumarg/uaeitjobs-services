@@ -3,6 +3,7 @@ package com.uaeitjobs.controller;
 import com.uaeitjobs.dto.JobDTO;
 import com.uaeitjobs.dto.PublisherDTO;
 import com.uaeitjobs.dto.StatsDTO;
+import com.uaeitjobs.dto.SuggestDTO;
 import com.uaeitjobs.service.CurrentUserService;
 import com.uaeitjobs.service.JobService;
 import com.uaeitjobs.util.PageUtil;
@@ -45,6 +46,11 @@ public class JobController {
     @GetMapping("/jobs/search")
     public Page<JobDTO.JobResponse> search(@RequestParam String q, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return jobService.search(q, PageUtil.page(page, size));
+    }
+
+    @GetMapping("/jobs/suggest")
+    public SuggestDTO suggest(@RequestParam(defaultValue = "") String q) {
+        return jobService.suggest(q);
     }
 
     /**
