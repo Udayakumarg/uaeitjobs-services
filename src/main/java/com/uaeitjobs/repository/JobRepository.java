@@ -300,8 +300,21 @@ public interface JobRepository extends JpaRepository<Job, Long> {
           and (cast(:salaryMax as numeric) is null
                or coalesce(j.salary_min, j.salary_max) <= cast(:salaryMax as numeric))
           and (:rawQ = '' or (
-               j.search_vector @@ websearch_to_tsquery('english', :q)
-               or case when :prefixQ != '' then j.search_vector @@ to_tsquery('english', :prefixQ) else false end
+               (
+                 j.search_vector @@ websearch_to_tsquery('english', :q)
+                 and (
+                   :prefixQ = ''
+                   or position(' ' in :rawQ) = 0
+                   or to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ websearch_to_tsquery('english', :q)
+                   or j.search_vector @@ phraseto_tsquery('english', :rawQ)
+                 )
+               )
+               or case when :prefixQ != '' then (
+                    case when position(' ' in :rawQ) = 0
+                         then j.search_vector @@ to_tsquery('english', :prefixQ)
+                         else to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ to_tsquery('english', :prefixQ)
+                    end
+                  ) else false end
                or (
                  length(:rawQ) >= 3 and (
                    (lower(j.title) %> lower(:rawQ)
@@ -376,8 +389,21 @@ public interface JobRepository extends JpaRepository<Job, Long> {
           and (cast(:salaryMax as numeric) is null
                or coalesce(j.salary_min, j.salary_max) <= cast(:salaryMax as numeric))
           and (:rawQ = '' or (
-               j.search_vector @@ websearch_to_tsquery('english', :q)
-               or case when :prefixQ != '' then j.search_vector @@ to_tsquery('english', :prefixQ) else false end
+               (
+                 j.search_vector @@ websearch_to_tsquery('english', :q)
+                 and (
+                   :prefixQ = ''
+                   or position(' ' in :rawQ) = 0
+                   or to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ websearch_to_tsquery('english', :q)
+                   or j.search_vector @@ phraseto_tsquery('english', :rawQ)
+                 )
+               )
+               or case when :prefixQ != '' then (
+                    case when position(' ' in :rawQ) = 0
+                         then j.search_vector @@ to_tsquery('english', :prefixQ)
+                         else to_tsvector('english', coalesce(j.title, '') || ' ' || coalesce(j.skills, '')) @@ to_tsquery('english', :prefixQ)
+                    end
+                  ) else false end
                or (
                  length(:rawQ) >= 3 and (
                    (lower(j.title) %> lower(:rawQ)
