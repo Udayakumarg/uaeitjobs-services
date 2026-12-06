@@ -263,7 +263,7 @@ public class AdminController {
         return keywordSearchStrategyRepository.findAll().stream()
                 .filter(KeywordSearchStrategy::isActive)
                 .sorted(java.util.Comparator.comparingInt(KeywordSearchStrategy::getTier)
-                        .thenComparing(java.util.Comparator.comparingInt(KeywordSearchStrategy::getTotalInserted).reversed()))
+                        .thenComparing(java.util.Comparator.comparingLong(KeywordSearchStrategy::getTotalInserted).reversed()))
                 .map(KeywordSearchStrategy::getKeyword)
                 .distinct()
                 .toList();
