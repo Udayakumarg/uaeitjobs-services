@@ -185,8 +185,8 @@ public final class HubSeoPage {
 
     public static String companiesDirectoryHtml(String publicUrl, List<CompanyItem> companies) {
         String url = publicUrl + "/companies";
-        String title = "UAE IT Hiring Companies Directory | UAEITJOBS";
-        String desc = "Discover technology employers actively hiring IT, software, cloud, data, and security talent across Dubai, Abu Dhabi, and the UAE.";
+        String title = "UAE Tech Companies Hiring Now — Official Career Pages | UAEITJOBS";
+        String desc = "Browse UAE employers actively hiring IT, software, cloud, data, and security talent with direct links to official company career pages.";
         String image = publicUrl + "/logo-full.png";
 
         StringBuilder jsonLd = new StringBuilder(2048);
