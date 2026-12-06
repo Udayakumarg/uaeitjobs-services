@@ -217,8 +217,9 @@ public class JobIngestPipeline {
         // Title for SEO/UI is the normalized canonical version; raw_title is preserved.
         job.setSlug(uniqueSlug(job.getNormalizedTitle()));
         job.setTitle(job.getNormalizedTitle());
-        // CompanyName retains the original brand for display; normalized_company_name is what we filter on.
-        job.setCompanyName(incoming.companyName());
+        // CompanyName retains the cleaned brand for display; normalized_company_name is what we filter on.
+        String cleanCompany = normalizers.cleanDisplayCompany(incoming.companyName());
+        job.setCompanyName(cleanCompany != null ? cleanCompany : incoming.companyName());
 
         // Three-part description handling:
         //  - description           → plain text  (SEO, JSON-LD, sitemap)

@@ -84,16 +84,26 @@ public final class JobCategoryClassifier {
     private JobCategoryClassifier() {}
 
     /**
-     * Classify a job. Returns null if nothing matches; caller decides whether
-     * to fall back to "other" or leave the column null.
+     * Classify a job. Checks {@code title} first across all rules so a keyword
+     * mentioned casually in the description (e.g. "testing" or "iOS") never
+     * overrides an explicit title like "Full-stack Engineer" or "Head - Data & AI".
+     * Falls back to {@code skillsOrDescription} only when the title gives no signal.
      */
     public static String classify(String title, String skillsOrDescription) {
         if (title == null || title.isBlank()) return null;
-        String haystack = (" " + title + " " + (skillsOrDescription == null ? "" : skillsOrDescription) + " ")
-                .toLowerCase(Locale.ROOT);
+        String titlePad = (" " + title + " ").toLowerCase(Locale.ROOT);
+        String fromTitle = matchRules(titlePad);
+        if (fromTitle != null) return fromTitle;
+
+        if (skillsOrDescription == null || skillsOrDescription.isBlank()) return null;
+        String descPad = (" " + skillsOrDescription + " ").toLowerCase(Locale.ROOT);
+        return matchRules(descPad);
+    }
+
+    private static String matchRules(String paddedLowerText) {
         for (Map.Entry<String, List<String>> rule : RULES) {
             for (String token : rule.getValue()) {
-                if (haystack.contains(token)) {
+                if (paddedLowerText.contains(token)) {
                     return rule.getKey();
                 }
             }

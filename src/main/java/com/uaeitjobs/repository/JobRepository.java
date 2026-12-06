@@ -16,6 +16,13 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     Page<Job> findByActiveTrue(Pageable pageable);
     Page<Job> findByActive(boolean active, Pageable pageable);
 
+    @Query(value = "SELECT * FROM jobs WHERE is_active = true "
+                 + "ORDER BY (CASE WHEN emirate IS NOT NULL AND length(coalesce(description, '')) >= 300 THEN 0 "
+                 + "               WHEN emirate IS NOT NULL THEN 1 ELSE 2 END) ASC, created_at DESC",
+           countQuery = "SELECT count(*) FROM jobs WHERE is_active = true",
+           nativeQuery = true)
+    Page<Job> findActiveUaeFirst(Pageable pageable);
+
     // ORDER BY is explicit here and the callers pass an unsorted Pageable —
     // Spring Data appends a Pageable's Sort to a native query as literal SQL
     // text rather than translating the Java property name to its column, so
@@ -279,6 +286,8 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                then j.created_at
                     - case when length(coalesce(j.description, '')) < 300
                            then interval '5 days' else interval '0 days' end
+                    - case when j.emirate is null and j.source in ('himalayas', 'remoteok')
+                           then interval '7 days' else interval '0 days' end
           end desc nulls last,
           case when :sortBy = 'date_asc' then j.created_at end asc  nulls last,
           case when :q != ''

@@ -46,22 +46,44 @@ public class RelevanceScorer {
             "(?i)\\b(cashier|receptionist|bank teller|nurse|pharmacist|" +
                     "real estate agent|recruiter|talent acquisition|" +
                     "civil engineer|mechanical engineer|electrical engineer|" +
+                    "structural engineer|structural steelworks|structural design|coastal engineer|" +
+                    "procurement engineer|commercial engineer|commissioning engineer|hook up engineer|" +
+                    "site engineer|site supervision|quantity surveyor|mep engineer|" +
+                    "geotechnical|hsew|substation|bms estimation|resident engineer|" +
+                    "utility engineer|planning engineer|supplier quality|system assurance rail|" +
+                    "aerospace|composites|industrial sales|renewable energy|stakeholder engineer|" +
+                    "qa[-/]qc|qa / qc|ports & marine|reclamation project|bridges & tunnels|" +
+                    "waste water|sewer infrastructure|hydraulic|mechatronics|" +
                     "truck driver|delivery driver|delivery boy|food delivery|" +
                     "chef|cook|waiter|barista|housekeep|" +
-                    "lawyer|paralegal|teacher|tutor)\\b"
+                    "lawyer|paralegal|teacher|tutor|" +
+                    // Non-English job titles (Portuguese, German, Spanish, French)
+                    "desenvolvedor|arquiteto|engenheiro|remoto|sênior|estágio|comunidade|" +
+                    "desarrollador|arquitecto|entwickler|ingenieur|werkstudent|" +
+                    "développeur|ingénieur|" +
+                    // Explicit non-UAE remote gigs
+                    "us adult|health insurance.*freelance)\\b" +
+                    "|\\((?:m/w/d|w/m/d|f/m/d|h/f)\\)|\\|\\s*india\\b"
     );
 
-    // Trades and site work that slipped through on the generic words "engineer"/"operator".
+    // Trades and site work that slipped through on the generic words "engineer"/"operator"/"architect".
     // Kept separate from STRONG_NEGATIVE because a clear IT word overrides it:
     // "Application Engineer - Autodesk Construction Cloud" is a software role.
     private static final Pattern TRADE_NEGATIVE = Pattern.compile(
-            "(?i)\\b(crane|forklift|mechanics?|electrician|plumber|carpenter|welder|mason|" +
-                    "scaffold(?:er|ing)?|construction|quantity surveyor|hvac|piping)\\b"
+            "(?i)\\b(crane|forklift|mechanics?|mechanical|electrician|plumber|carpenter|welder|welding|mason|" +
+                    "scaffold(?:er|ing)?|construction|quantity surveyor|hvac|piping|civil|structural|marine|" +
+                    "tunnel|aluminium|facade|precast|offshore|generator|fasteners|interiors|landscaping|" +
+                    "project engineer|substation|geotechnical|tooling|aerospace|composites|" +
+                    "bim architect|landscape architect|interior architect|architect \\(site)\\b"
+    );
+
+    private static final Pattern NON_IT_ARCHITECT = Pattern.compile(
+            "(?i)\\barchitect\\b"
     );
 
     private static final Pattern TRADE_IT_OVERRIDE = Pattern.compile(
-            "(?i)\\b(software|cloud|developer|devops|data|cyber|security|qa|erp|sap|platform|" +
-                    "application|app|digital|ai|ml|it|ict)\\b"
+            "(?i)\\b(software|cloud|developer|devops|data|cyber|security|qa|automation|sdet|erp|sap|platform|" +
+                    "application|app|digital|ai|ml|it|ict|solutions?|enterprise|systems?|network|infrastructure|integration|salesforce)\\b"
     );
 
     private static final Pattern UAE_LOCATION = Pattern.compile(
@@ -113,6 +135,7 @@ public class RelevanceScorer {
         if (title == null || title.isBlank()) return true;
         if (STRONG_NEGATIVE.matcher(title).find()) return true;
         if (TRADE_NEGATIVE.matcher(title).find() && !TRADE_IT_OVERRIDE.matcher(title).find()) return true;
+        if (NON_IT_ARCHITECT.matcher(title).find() && !TRADE_IT_OVERRIDE.matcher(title).find()) return true;
 
         // If location explicitly names a non-UAE country, reject immediately.
         // This catches JSearch jobs where country="AE" (search param) but the

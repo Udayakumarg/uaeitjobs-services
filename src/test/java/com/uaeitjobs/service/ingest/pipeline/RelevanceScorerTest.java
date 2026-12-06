@@ -52,4 +52,30 @@ class RelevanceScorerTest {
         assertThat(score("Mobile Applications Engineer")).isGreaterThanOrEqualTo(RelevanceScorer.MIN_SCORE);
         assertThat(score("Android Developer")).isGreaterThanOrEqualTo(RelevanceScorer.MIN_SCORE);
     }
+
+    @Test
+    void constructionNonItAndNonEnglishNoiseAreRejected() {
+        assertThat(rejected("QA/QC Engineer")).isTrue();
+        assertThat(rejected("QA-QC Engineer / Inspector ( Static / Rotating - Abu Dhabi )")).isTrue();
+        assertThat(rejected("QA/QC Inspector Civil")).isTrue();
+        assertThat(rejected("Geotechnical Engineer")).isTrue();
+        assertThat(rejected("Bms estimation engineer")).isTrue();
+        assertThat(rejected("HSEW Engineer - Substation projects")).isTrue();
+        assertThat(rejected("Project Engineer")).isTrue();
+        assertThat(rejected("Structural Steelworks Engineer")).isTrue();
+        assertThat(rejected("Assistant Engineer - Mechanical")).isTrue();
+        assertThat(rejected("Architect (Site Supervision)")).isTrue();
+        assertThat(rejected("BIM Architect – Structural Coordination")).isTrue();
+        assertThat(rejected("Desenvolvedor Fullstack | .Net + React | Sênior (Remoto)")).isTrue();
+        assertThat(rejected("Technical Delivery Manager (m/w/d)")).isTrue();
+        assertThat(rejected("US Adult with Health Insurance - Freelance AI Data Contributor")).isTrue();
+    }
+
+    @Test
+    void realTechArchitectsAndCloudRolesRemainAccepted() {
+        assertThat(rejected("Solutions Architect")).isFalse();
+        assertThat(rejected("Cloud Architect")).isFalse();
+        assertThat(rejected("Enterprise Data Architect")).isFalse();
+        assertThat(rejected("ERP Solutions Architect")).isFalse();
+    }
 }

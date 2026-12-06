@@ -37,4 +37,12 @@ class NormalizersTest {
         String description = "Role details:\n\nThis is a fully remote position.\n";
         assertThat(normalizers.classifyWorkMode("Engineer", description, false)).isEqualTo("remote");
     }
+
+    @Test
+    void cleansScraperArtifactsFromCompanyNames() {
+        assertThat(normalizers.cleanDisplayCompany("Description Ciklum")).isEqualTo("Ciklum");
+        assertThat(normalizers.cleanDisplayCompany("200510503Z Thermo Fisher Scientific Pte. Ltd."))
+                .isEqualTo("Thermo Fisher Scientific Pte. Ltd.");
+        assertThat(normalizers.cleanDisplayCompany("Confidentiel")).isEqualTo("Confidential");
+    }
 }

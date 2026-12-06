@@ -105,12 +105,24 @@ public class Normalizers {
                     "International|Group|Holdings?|Limited|Ltd\\.?|Co\\.?|Company|Corp\\.?|Corporation|Inc\\.?)\\b\\.?,?\\s*)+$"
     );
 
-    public String normalizeCompany(String raw) {
+    /** Strips scraper prefixes ("Description Ciklum", "200510503Z Acme") and standardises "Confidentiel". */
+    public String cleanDisplayCompany(String raw) {
         if (raw == null || raw.isBlank()) return null;
-        String cleaned = raw.trim();
-        cleaned = COMPANY_NOISE.matcher(cleaned).replaceAll("");
-        cleaned = cleaned.replaceAll("[,\\s]+$", "").trim();
+        String cleaned = raw.trim()
+                .replaceAll("(?i)^description\\s+", "")
+                .replaceAll("^[0-9]{4,}[A-Za-z]?\\s+", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if ("confidentiel".equalsIgnoreCase(cleaned)) return "Confidential";
         return cleaned.isEmpty() ? raw.trim() : cleaned;
+    }
+
+    public String normalizeCompany(String raw) {
+        String display = cleanDisplayCompany(raw);
+        if (display == null || display.isBlank()) return null;
+        String cleaned = COMPANY_NOISE.matcher(display).replaceAll("");
+        cleaned = cleaned.replaceAll("[,\\s]+$", "").trim();
+        return cleaned.isEmpty() ? display : cleaned;
     }
 
     // ─── Location normalisation ────────────────────────────────────

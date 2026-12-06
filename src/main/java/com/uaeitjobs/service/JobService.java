@@ -44,7 +44,8 @@ public class JobService {
     private final ObjectMapper objectMapper;
 
     public Page<JobDTO.JobResponse> list(Pageable pageable) {
-        return jobRepository.findByActiveTrue(pageable).map(jobMapper::toResponse);
+        Pageable unsorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return jobRepository.findActiveUaeFirst(unsorted).map(jobMapper::toResponse);
     }
 
     /** Admin-only: list all jobs (active + archived) with optional search and active filter. */
