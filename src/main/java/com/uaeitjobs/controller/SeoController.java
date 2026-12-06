@@ -214,6 +214,8 @@ public class SeoController {
                 "",
                 "",
                 "",
+                "",
+                "",
                 null,
                 "",
                 PageRequest.of(0, 25, Sort.unsorted())

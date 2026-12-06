@@ -357,13 +357,13 @@ public interface JobRepository extends JpaRepository<Job, Long> {
                )
           end desc nulls last,
           case when :sortBy = 'newest'
-               then j.created_at
+               then coalesce(j.posted_at, j.created_at)
                     - case when length(coalesce(j.description, '')) < 300
                            then interval '5 days' else interval '0 days' end
                     - case when j.emirate is null
                            then interval '7 days' else interval '0 days' end
           end desc nulls last,
-          case when :sortBy = 'date_asc' then j.created_at end asc  nulls last,
+          case when :sortBy = 'date_asc' then coalesce(j.posted_at, j.created_at) end asc  nulls last,
           case when :rawQ != ''
                then (
                  case when lower(j.title) like '%' || lower(:rawQ) || '%' then 4.0 else 0.0 end

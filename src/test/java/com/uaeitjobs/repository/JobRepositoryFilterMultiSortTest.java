@@ -83,7 +83,7 @@ class JobRepositoryFilterMultiSortTest extends AbstractIntegrationTest {
     void newestSortWinsOverSearchRelevance() {
         var page = jobRepository.filterMulti(
                 "", "", "", "", null, null, "", null, null,
-                "newest", searchToken, "", "", "", null, "", PAGE);
+                "newest", searchToken, searchToken + ":*", searchToken, "", "", "", null, "", PAGE);
 
         assertThat(page.getContent()).extracting(Job::getId)
                 .containsExactly(newerLowRelevanceJobId, olderHighRelevanceJobId);
@@ -93,7 +93,7 @@ class JobRepositoryFilterMultiSortTest extends AbstractIntegrationTest {
     void dateAscSortReturnsOldestFirstEvenWithSearchRelevance() {
         var page = jobRepository.filterMulti(
                 "", "", "", "", null, null, "", null, null,
-                "date_asc", searchToken, "", "", "", null, "", PAGE);
+                "date_asc", searchToken, searchToken + ":*", searchToken, "", "", "", null, "", PAGE);
 
         assertThat(page.getContent()).extracting(Job::getId)
                 .containsExactly(olderHighRelevanceJobId, newerLowRelevanceJobId);
@@ -106,7 +106,7 @@ class JobRepositoryFilterMultiSortTest extends AbstractIntegrationTest {
         // the pre-existing, intentional behavior for a plain keyword search.
         var page = jobRepository.filterMulti(
                 "", "", "", "", null, null, "", null, null,
-                "", searchToken, "", "", "", null, "", PAGE);
+                "", searchToken, searchToken + ":*", searchToken, "", "", "", null, "", PAGE);
 
         assertThat(page.getContent()).extracting(Job::getId)
                 .containsExactly(olderHighRelevanceJobId, newerLowRelevanceJobId);
@@ -127,7 +127,7 @@ class JobRepositoryFilterMultiSortTest extends AbstractIntegrationTest {
 
         var page = jobRepository.filterMulti(
                 "", "", "", "", null, null, "", null, null,
-                "newest", searchToken, "", "", "", null, "", PAGE);
+                "newest", searchToken, searchToken + ":*", searchToken, "", "", "", null, "", PAGE);
 
         assertThat(page.getContent().get(0).getId())
                 .as("the older job with a full description outranks the newer thin one")
